@@ -1,0 +1,12 @@
+# Runtime files created on the teacher PC (never commit these)
+teacher/server_config.json
+teacher/agent_config.json
+teacher/known_computers.json
+teacher/logs/
+# Build output on the student side
+student/WinHostSvc.exe
+student/build/
+student/dist/
+student/*.spec
+**/__pycache__/
+*.pyc

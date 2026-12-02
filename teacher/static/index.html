@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Monitor</title>
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#fff; --text:#1c2333; --muted:#6b7385; --line:#e3e7ef;
+  --accent:#2f6fec; --accent-weak:#e6eefd; --ok:#1f9d55; --off:#9aa3b2; --warn:#d97706;
+  --bad:#dc2626; --bad-weak:#fde8e8; --shadow:0 1px 3px rgba(20,30,60,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0f1420; --panel:#171e2d; --text:#e6eaf2; --muted:#8e97aa; --line:#273145;
+  --accent:#5b8ff9; --accent-weak:#1d2a46; --bad-weak:#3a1b1f; --shadow:none;}
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+.stats{display:flex;gap:14px;color:var(--muted)}
+.stats b{color:var(--text)}
+.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.tab{border:0;background:none;padding:7px 14px;border-radius:8px;cursor:pointer;color:var(--muted);font:inherit;font-weight:600}
+.tab.active{background:var(--accent-weak);color:var(--accent)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.toolbar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.toolbar .sel{color:var(--muted);margin-right:4px;min-width:90px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 11px;border-radius:8px;cursor:pointer;font:inherit;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.size{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--muted)}
+main{padding:16px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--card,260px),100%),1fr));gap:14px}
+main{overflow-x:hidden}
+@media (max-width:600px){table{display:block;overflow-x:auto}.tabs{margin-left:0;width:100%}.tab{padding:6px 9px}header,.toolbar,main{padding-left:16px;padding-right:16px}.size{display:none}input[type=text],input[type=search]{min-width:0}}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);position:relative}
+.card.selected{border-color:var(--accent)}
+.card.alert{border-color:var(--bad);background:var(--bad-weak)}
+.card.offline .shot img{filter:grayscale(1);opacity:.35}
+.shot{aspect-ratio:16/9;background:#0b0f18;display:flex;align-items:center;justify-content:center;cursor:zoom-in;position:relative}
+.shot img{width:100%;height:100%;object-fit:contain;display:block}
+.shot .ph{color:#5d6679;font-size:13px;position:absolute}
+.badge{position:absolute;top:8px;right:8px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff}
+.badge.lock{background:var(--warn)}
+.badge.alert{background:var(--bad)}
+.check{position:absolute;top:8px;left:8px;width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.meta{padding:8px 10px;display:grid;gap:2px}
+.row1{display:flex;align-items:center;gap:6px;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--off);flex:none}
+.dot.on{background:var(--ok)}
+.user{color:var(--muted);font-weight:400;margin-left:auto;font-size:12px}
+.title{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.alert .title{color:var(--bad);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:80px 20px}
+.empty h2{color:var(--text)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+th{background:var(--bg);color:var(--muted);font-weight:600;position:sticky;top:0}
+tr.alert td{color:var(--bad);font-weight:600}
+.logbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+input[type=text],input[type=search]{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;min-width:240px}
+.modal{position:fixed;inset:0;background:rgba(5,8,15,.85);display:none;flex-direction:column;z-index:20}
+.modal.open{display:flex}
+.mhead{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);flex-wrap:wrap}
+.mhead h2{margin:0;font-size:17px}
+.mhead .mt{color:var(--muted);flex:1;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbody{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
+.mscreen{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+.mscreen img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.side{width:340px;flex:none;background:var(--panel);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.side h3{margin:0;padding:10px 12px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.side .list{overflow:auto;flex:1;min-height:80px}
+.app{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line)}
+.app .an{flex:1;min-width:0}
+.app .an b{display:block;font-size:13px}
+.app .an span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .btn{padding:3px 9px;font-size:12px}
+.hist{padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.hist .k{font-weight:700;font-size:10px;padding:1px 6px;border-radius:4px;background:var(--accent-weak);color:var(--accent);margin-right:4px}
+.hist.alert{color:var(--bad)} .hist.alert .k{background:var(--bad);color:#fff}
+.k.PRIVATE{background:#7c3aed!important;color:#fff!important}
+.k.OFFLINE,.k.CLOSED{background:var(--line)!important;color:var(--muted)!important}
+.k.TEACHER{background:var(--warn)!important;color:#fff!important}
+@media (max-width:900px){.mbody{flex-direction:column}.side{width:auto;max-height:45vh}}
+.mscreen img.ctl{cursor:crosshair;outline:3px solid #ef4444;outline-offset:2px}
+.btn.on{background:#ef4444;border-color:#ef4444;color:#fff}
+.ctlbar{display:none;gap:6px;align-items:center;padding:6px 16px;background:#7f1d1d;color:#fff;flex-wrap:wrap;font-size:13px}
+.ctlbar.open{display:flex}
+.ctlbar .btn{padding:3px 9px;font-size:12px;background:#fff;color:#1c2333}
+.cursor{position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;background:rgba(239,68,68,.9);border-radius:50%;pointer-events:none;z-index:25;display:none;box-shadow:0 0 0 1px #000}
+.wcols{display:grid;grid-template-columns:1fr 380px;gap:16px;align-items:start}
+.wcols.two{grid-template-columns:1fr 1fr}
+@media (max-width:1000px){.wcols,.wcols.two{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel h3{margin:0;padding:12px 14px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel .pad{padding:12px 14px;border-bottom:1px solid var(--line)}
+.panel table{border-radius:0}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px}
+.tag.new{background:var(--accent-weak);color:var(--accent)}
+.tag.blk{background:var(--bad);color:#fff}
+tr.blocked td{color:var(--muted)}
+.blkrow{display:flex;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line);gap:8px}
+.blkrow span{flex:1;font-family:Consolas,monospace;font-size:13px}
+.blkrow button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+.blkrow button:hover{color:var(--bad)}
+.opt{display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer}
+.opt small{display:block;color:var(--muted)}
+.note{color:var(--muted);font-size:12px;margin:0}
+.k.BLOCKED{background:#111!important;color:#fff!important}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days label{border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer;user-select:none}
+.days label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff}
+.days input{display:none}
+.form{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px 12px;align-items:center}
+.form select{width:100%;min-width:0}
+.form input[type=text]{width:100%}
+.form input[type=time],.form select,.form input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.status{padding:12px 14px;border-radius:10px;margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line)}
+.status.locked{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+@media (prefers-color-scheme: dark){.status.locked{background:#3a2410;border-color:#9a3412;color:#fdba74}}
+tr.off td{opacity:.45}
+.switch{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}
+.k.SCHEDULE{background:#0d9488!important;color:#fff!important}
+.radio{display:flex;flex-direction:column;gap:8px}
+.radio label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.radio label:has(input:checked){border-color:var(--accent);background:var(--accent-weak)}
+.radio small{display:block;color:var(--muted)}
+.k.PHOTO{background:#475569!important;color:#fff!important}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:.25s;z-index:30;pointer-events:none}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>🖥️ Lab Monitor</h1>
+  <div class="stats"><span>Online <b id="sOnline">0</b></span><span>Total <b id="sTotal">0</b></span><span>Alerts <b id="sAlerts" style="color:var(--bad)">0</b></span></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="screens">Screens</button>
+    <button class="tab" data-tab="sites">🚫 Websites</button>
+    <button class="tab" data-tab="timetable">⏰ Timetable</button>
+    <button class="tab" data-tab="controls">🛡️ Controls</button>
+    <button class="tab" data-tab="log">Activity log</button>
+  </div>
+</header>
+
+<div class="toolbar" id="toolbar">
+  <span class="sel" id="selInfo">All computers</span>
+  <button class="btn" onclick="selectAll(true)">Select all</button>
+  <button class="btn" onclick="selectAll(false)">Clear</button>
+  <span class="sep"></span>
+  <button class="btn" onclick="act('lock')">🔒 Lock</button>
+  <button class="btn" onclick="act('unlock')">🔓 Unlock</button>
+  <button class="btn" onclick="act('message')">💬 Message</button>
+  <button class="btn" onclick="act('open_url')">🌐 Open website</button>
+  <button class="btn" onclick="act('close_browsers')">❌ Close browsers</button>
+  <button class="btn" onclick="act('kill_app')">⛔ Close app</button>
+  <button class="btn" onclick="act('run')">▶ Run program</button>
+  <span class="sep"></span>
+  <button class="btn danger" onclick="act('logoff')">Log off</button>
+  <button class="btn danger" onclick="act('restart')">Restart</button>
+  <button class="btn danger" onclick="act('shutdown')">⏻ Shut down</button>
+  <button class="btn" onclick="act('wake')">⚡ Power on</button>
+  <button class="btn" id="shareBtn" onclick="toggleShare()">📡 Share my screen</button>
+  <button class="btn" onclick="editAlerts()">⚠️ Alert words</button>
+  <label class="size">Size <input type="range" id="size" min="180" max="560" value="260"></label>
+</div>
+
+<main>
+  <section id="screens">
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="empty">
+      <h2>No student computers yet</h2>
+      <p>Install the agent on the student PCs (see README). They will appear here automatically.</p>
+    </div>
+  </section>
+  <section id="sites" class="hidden">
+    <div class="wcols">
+      <div class="panel">
+        <h3>Websites visited by students <span class="note">(newest first – click 🚫 Block to block a site on all PCs)</span>
+          <input type="search" id="siteFilter" placeholder="Filter…" style="margin-left:auto;min-width:180px"></h3>
+        <table><thead><tr><th>Website</th><th>Last page title</th><th>Computers</th><th>Visits</th><th>Last seen</th><th></th></tr></thead>
+        <tbody id="siteBody"></tbody></table>
+        <div class="pad note" id="siteEmpty">No websites yet. Web addresses appear here when students browse in Chrome, Edge, Firefox or Brave.</div>
+      </div>
+      <div class="panel">
+        <h3>🌐 Internet mode</h3>
+        <div class="pad radio" id="netMode">
+          <label><input type="radio" name="net" value="normal"><span><b>Normal</b><small>All websites except the blocked list below.</small></span></label>
+          <label><input type="radio" name="net" value="allowlist"><span><b>Only allowed websites</b> (exam mode)<small>Students can open ONLY the websites in the "Allowed" list.</small></span></label>
+          <label><input type="radio" name="net" value="off"><span><b>No internet</b> in browsers<small>All websites are blocked in Chrome, Edge, Brave, Firefox.</small></span></label>
+        </div>
+        <div class="pad" id="allowBox">
+          <div class="note" style="margin-bottom:6px">✅ Allowed websites (used in "Only allowed websites" mode):</div>
+          <div style="display:flex;gap:6px"><input type="text" id="addAllow" placeholder="e.g. ncert.nic.in" style="flex:1;min-width:0"><button class="btn" onclick="addAllow()">Allow</button></div>
+          <div id="allowList" style="margin-top:6px"></div>
+          <div class="note" style="margin-top:6px">Tip: sites that need a Google login also need google.com, gstatic.com and googleapis.com.</div>
+        </div>
+        <h3>🚫 Blocked websites <span class="tag blk" id="blkCount">0</span></h3>
+        <div class="pad" style="display:flex;gap:6px">
+          <input type="text" id="addSite" placeholder="Add a website, e.g. poki.com" style="flex:1;min-width:0">
+          <button class="btn primary" onclick="addSites([$('addSite').value])">Block</button>
+        </div>
+        <div class="pad"><div class="note" style="margin-bottom:6px">Quick add a whole category:</div>
+          <div id="cats" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+        <div class="pad">
+          <label class="opt"><input type="checkbox" id="opt_block_incognito"><span>Block Incognito / InPrivate windows<small>Students can't open private windows in Chrome, Edge, Brave, Firefox.</small></span></label>
+          <label class="opt"><input type="checkbox" id="opt_safe_search"><span>Force SafeSearch<small>Google &amp; Bing hide adult results, YouTube Restricted Mode.</small></span></label>
+          <label class="opt"><input type="checkbox" id="opt_family_dns"><span>Adult-site filter (Cloudflare Family DNS)<small>Blocks thousands of adult &amp; malware sites automatically. Don't use if your school network needs its own DNS server (ask your network admin).</small></span></label>
+        </div>
+        <div id="blkList" style="max-height:420px;overflow:auto"></div>
+        <div class="pad note">Changes reach student PCs within about 1 minute. Students see "blocked by your organization". Already-open pages may stay until reloaded – use "Close browsers" if needed.</div>
+      </div>
+    </div>
+  </section>
+  <section id="timetable" class="hidden">
+    <div class="status" id="ttStatus">
+      <label class="switch"><input type="checkbox" id="ttEnabled"> Timetable ON</label>
+      <span id="ttNow"></span><span style="flex:1"></span><span class="note" id="ttClock"></span>
+    </div>
+    <div class="wcols">
+      <div class="panel">
+        <h3>Daily timetable <span class="note">(runs automatically on all student PCs – uses the teacher PC's clock)</span></h3>
+        <table><thead><tr><th>On</th><th>Time</th><th>Days</th><th>Action</th><th>Name / message</th><th></th></tr></thead>
+        <tbody id="ttBody"></tbody></table>
+        <div class="pad note" id="ttEmpty">No rules yet. Add one on the right, or use a quick preset.</div>
+      </div>
+      <div class="panel">
+        <h3>➕ Add a rule</h3>
+        <div class="pad">
+          <div class="note" style="margin-bottom:6px">Quick presets (you can edit the times below first):</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn" onclick="preset('break')">☕ Short break</button>
+            <button class="btn" onclick="preset('lunch')">🍱 Lunch break</button>
+            <button class="btn" onclick="preset('leave')">🏠 Shut down at leaving time</button>
+          </div>
+        </div>
+        <div class="pad form">
+          <span>Action</span>
+          <select id="ttAction">
+            <option value="lock">🔒 Lock screens during a period</option>
+            <option value="shutdown">⏻ Shut down</option>
+            <option value="restart">🔄 Restart</option>
+            <option value="logoff">🚪 Log off</option>
+            <option value="close_browsers">❌ Close browsers</option>
+            <option value="message">💬 Send message</option>
+          </select>
+          <span>Name</span><input type="text" id="ttName" placeholder="e.g. Lunch break" style="min-width:0">
+          <span id="ttStartLbl">From</span><input type="time" id="ttStart" value="12:30">
+          <span class="lockonly">Until</span><input class="lockonly" type="time" id="ttEnd" value="13:15">
+          <span>Days</span>
+          <div class="days" id="ttDays"></div>
+          <span class="warnonly">Warn before</span>
+          <span class="warnonly"><input type="number" id="ttWarn" min="0" max="60" value="5" style="width:70px"> minutes <small class="note">(message: "save your work")</small></span>
+          <span id="ttTextLbl">Screen text</span><input type="text" id="ttText" placeholder="optional – e.g. Break time! Back at 13:15" style="min-width:0">
+          <span></span><button class="btn primary" onclick="addRule()">Add to timetable</button>
+        </div>
+        <div class="pad note">Tip: to skip one day (holiday, exam), switch the Timetable OFF at the top. If you unlock a PC by hand during a break, it stays unlocked until that break ends.</div>
+      </div>
+    </div>
+  </section>
+  <section id="controls" class="hidden">
+    <div class="wcols two">
+      <div>
+        <div class="panel" style="margin-bottom:16px">
+          <h3>🔌 USB pen drives</h3>
+          <div class="pad radio" id="usbMode">
+            <label><input type="radio" name="usb" value="allow"><span><b>Allow</b><small>Pen drives work normally.</small></span></label>
+            <label><input type="radio" name="usb" value="readonly"><span><b>Read-only</b><small>Students can open and copy files FROM a pen drive, but can't copy anything TO it.</small></span></label>
+            <label><input type="radio" name="usb" value="block"><span><b>Block</b><small>Pen drives, external hard disks, card readers and phone storage don't work. Keyboard and mouse still work.</small></span></label>
+          </div>
+          <div class="pad note">Applies to all student PCs within about 1 minute. A pen drive that is already plugged in may need to be unplugged and plugged in again.</div>
+        </div>
+        <div class="panel">
+          <h3>⚙️ Other protections</h3>
+          <div class="pad">
+            <label class="opt"><input type="checkbox" id="c_block_taskmgr"><span>Block Task Manager<small>Students can't open Task Manager, so they can't close Lab Monitor or other programs that way.</small></span></label>
+            <label class="opt"><input type="checkbox" id="c_block_uninstall"><span>Block uninstalling programs<small>Hides the "Uninstall a program" page so students can't remove software.</small></span></label>
+            <label class="opt"><input type="checkbox" id="c_block_regedit"><span>Block Registry Editor<small>Stops students using regedit to change Windows or undo these protections.</small></span></label>
+            <label class="opt"><input type="checkbox" id="c_auto_screenshots"><span>Save a screenshot automatically on alerts<small>When a student opens a blocked / alert website or program, their screen is saved as evidence (max. once a minute per PC).</small></span></label>
+            <button class="btn" onclick="window.open('/api/shots','_blank')">🖼 View saved screenshots</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>⛔ Blocked programs <span class="tag blk" id="appCountBlk">0</span></h3>
+        <div class="pad note">A blocked program is closed automatically as soon as a student opens it (and logged as BLOCKED).<br>
+          Type a program file name like <b>steam.exe</b> (exact) – or a word like <b>minecraft</b> to close any program whose name or window title contains it.</div>
+        <div class="pad" style="display:flex;gap:6px"><input type="text" id="addApp" placeholder="e.g. steam.exe or minecraft" style="flex:1;min-width:0"><button class="btn primary" onclick="addApp()">Block program</button></div>
+        <div class="pad"><div class="note" style="margin-bottom:6px">Quick add:</div><div id="appPresets" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+        <div id="blkApps" style="max-height:480px;overflow:auto"></div>
+        <div class="pad note">Tip: open a student's big view to see the exact program names in "Running programs".</div>
+      </div>
+    </div>
+  </section>
+  <section id="log" class="hidden">
+    <div class="logbar">
+      <input type="search" id="logFilter" placeholder="Filter by computer, website, program…">
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="alertsOnly"> Alerts only</label>
+      <button class="btn" onclick="openText()">📄 Today's history (text file)</button>
+      <button class="btn" onclick="openFolder()">📂 Open history folder</button>
+      <button class="btn" onclick="window.open('/api/shots','_blank')">🖼 Screenshots</button>
+      <a class="btn" id="csvLink" href="/api/log.csv" style="text-decoration:none">⬇ Excel (CSV)</a>
+    </div>
+    <table><thead><tr><th style="width:150px">Time</th><th>Computer</th><th>User</th><th>Event</th><th>Program</th><th>Window / website / details</th></tr></thead>
+    <tbody id="logBody"></tbody></table>
+  </section>
+</main>
+
+<div class="modal" id="modal">
+  <div class="mhead">
+    <h2 id="mHost"></h2><span class="mt" id="mTitle"></span>
+    <button class="btn" onclick="act('lock',[viewing])">🔒 Lock</button>
+    <button class="btn" onclick="act('unlock',[viewing])">🔓 Unlock</button>
+    <button class="btn" onclick="act('message',[viewing])">💬 Message</button>
+    <button class="btn" onclick="act('open_url',[viewing])">🌐 Website</button>
+    <button class="btn" onclick="act('close_browsers',[viewing])">❌ Close browsers</button>
+    <button class="btn" id="ctlBtn" onclick="toggleControl()">🖱️ Control</button>
+    <button class="btn" onclick="act('kill_app',[viewing])">⛔ Close app</button>
+    <button class="btn" onclick="act('run',[viewing])">▶ Run program</button>
+    <button class="btn danger" onclick="act('logoff',[viewing])">Log off</button>
+    <button class="btn danger" onclick="act('restart',[viewing])">Restart</button>
+    <button class="btn danger" onclick="act('shutdown',[viewing])">⏻ Shut down</button>
+    <button class="btn danger" onclick="blockCurrent()">🚫 Block this site</button>
+    <button class="btn" onclick="snapshot()">📸 Screenshot</button>
+    <button class="btn" onclick="openText(viewing)">📄 Today's history</button>
+    <button class="btn danger" onclick="forget()">Remove PC</button>
+    <button class="btn primary" onclick="closeModal()">Close ✕</button>
+  </div>
+  <div class="ctlbar" id="ctlBar">
+    <b>🖱️ CONTROLLING THIS PC</b> – click / right-click / scroll / type on the screen. The student is not notified.
+    <span style="flex:1"></span>
+    <button class="btn" onclick="sendKey(0x73,['alt'])">Alt+F4 (close window)</button>
+    <button class="btn" onclick="sendKey(0x57,['ctrl'])">Ctrl+W (close tab)</button>
+    <button class="btn" onclick="sendKey(0x44,['win'])">Win+D (desktop)</button>
+    <button class="btn" onclick="sendKey(0x5B,[])">Start menu</button>
+    <button class="btn" onclick="typeText()">Type text…</button>
+    <button class="btn" onclick="toggleControl(false)">Stop control</button>
+  </div>
+  <div class="mbody">
+    <div class="mscreen"><img id="mImg" alt=""></div>
+    <div class="side">
+      <h3>Running programs <span id="appCount"></span></h3>
+      <div class="list" id="appList"></div>
+      <h3>Recent activity</h3>
+      <div class="list" id="histList"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="cursor" id="rcursor"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cards = new Map();       // host -> {el, img, ver}
+const selected = new Set();
+let data = [], viewing = null, mVer = -1;
+
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+
+function makeCard(host){
+  const el = document.createElement('div');
+  el.className='card';
+  el.innerHTML = `<div class="shot"><span class="ph">No screen yet</span><img alt="" class="hidden"><span class="badge hidden"></span></div>
+    <input type="checkbox" class="check" title="Select">
+    <div class="meta"><div class="row1"><span class="dot"></span><span class="hn"></span><span class="user"></span></div><div class="title"></div></div>`;
+  const img = el.querySelector('img');
+  img.onload = () => { img.classList.remove('hidden'); el.querySelector('.ph').classList.add('hidden'); };
+  el.querySelector('.shot').onclick = () => openModal(host);
+  const cb = el.querySelector('.check');
+  cb.onchange = () => { cb.checked ? selected.add(host) : selected.delete(host); el.classList.toggle('selected', cb.checked); updateSel(); };
+  el.querySelector('.hn').textContent = host;
+  $('grid').appendChild(el);
+  const c = {el, img, cb, ver:-1};
+  cards.set(host, c);
+  return c;
+}
+
+function render(){
+  const hosts = new Set(data.map(c=>c.host));
+  for (const [h,c] of cards) if (!hosts.has(h)) { c.el.remove(); cards.delete(h); selected.delete(h); }
+  let online=0, alerts=0;
+  data.forEach((c, i) => {
+    const card = cards.get(c.host) || makeCard(c.host);
+    if ($('grid').children[i] !== card.el) $('grid').insertBefore(card.el, $('grid').children[i]);
+    if (c.online) online++; if (c.alert) alerts++;
+    card.el.classList.toggle('offline', !c.online);
+    card.el.classList.toggle('alert', c.alert);
+    card.el.querySelector('.dot').classList.toggle('on', c.online);
+    card.el.querySelector('.user').textContent = c.online ? c.user : 'offline';
+    const t = card.el.querySelector('.title');
+    t.textContent = c.online ? ((c.domain ? c.domain + ' · ' : '') + (c.title || c.proc || '—')) : (c.last_seen ? 'Last seen ' + new Date(c.last_seen*1000).toLocaleTimeString() : 'Never connected');
+    t.title = c.title;
+    const b = card.el.querySelector('.badge');
+    const label = !c.online ? 'OFFLINE' : c.locked ? 'LOCKED' : c.alert ? 'ALERT' : '';
+    b.textContent = label; b.className = 'badge' + (c.locked&&c.online?' lock':'') + (c.alert?' alert':'') + (label?'':' hidden');
+    if (c.img_ver && c.img_ver !== card.ver){ card.ver = c.img_ver; card.img.src = `/api/screen/${encodeURIComponent(c.host)}.jpg?v=${c.img_ver}`; }
+  });
+  $('sOnline').textContent=online; $('sTotal').textContent=data.length; $('sAlerts').textContent=alerts;
+  $('empty').classList.toggle('hidden', data.length>0);
+  if (viewing){
+    const c = data.find(x=>x.host===viewing);
+    if (c){
+      $('mHost').textContent = `${c.host} ${c.user?'· '+c.user:''} ${c.online?'':'(offline)'}`;
+      $('mTitle').textContent = c.title;
+      if (c.img_ver && c.img_ver!==mVer){ mVer=c.img_ver; $('mImg').src=`/api/screen/${encodeURIComponent(c.host)}.jpg?v=${c.img_ver}`; }
+      if (c.apps) renderApps(c.apps);
+      showCursor(c);
+    }
+  }
+}
+
+async function refresh(){
+  try{
+    const r = await fetch('/api/clients' + (viewing ? '?viewing='+encodeURIComponent(viewing) + (controlling ? '&control=1' : '') : ''));
+    data = (await r.json()).clients; render();
+  }catch(e){ /* server restarting */ }
+  setTimeout(refresh, controlling ? 400 : viewing ? 800 : 1500);
+}
+
+function updateSel(){ $('selInfo').textContent = selected.size ? `${selected.size} selected` : 'All computers'; }
+function selectAll(on){ for (const [h,c] of cards){ c.cb.checked=on; c.el.classList.toggle('selected',on); on?selected.add(h):selected.delete(h);} updateSel(); }
+
+const NAMES = {lock:'Lock',unlock:'Unlock',message:'Send message to',open_url:'Open website on',close_browsers:'Close all browsers on',kill_app:'Close app on',run:'Run program on',logoff:'Log off',restart:'Restart',shutdown:'Shut down',wake:'Power on'};
+async function act(cmd, hosts){
+  let targets = hosts || (selected.size ? [...selected] : data.filter(c => cmd==='wake' ? !c.online : c.online).map(c=>c.host));
+  if (!targets.length){ toast(cmd==='wake' ? 'All computers are already on' : 'No online computers'); return; }
+  const who = targets.length===1 ? targets[0] : `${targets.length} computers`;
+  let arg = '';
+  if (cmd==='lock'){ arg = prompt('Message to show on the locked screen:', 'Eyes on the teacher, please 👀'); if (arg===null) return; }
+  else if (cmd==='message'){ arg = prompt(`Message to ${who}:`); if (!arg) return; }
+  else if (cmd==='open_url'){ arg = prompt(`Website to open on ${who}:`, 'https://'); if (!arg || arg==='https://') return; }
+  else if (cmd==='run'){ arg = prompt(`Program to start on ${who}:\nexamples: notepad, calc, mspaint, winword, excel, powerpnt, chrome\nor a full path like C:\\Program Files\\...\\app.exe`); if (!arg) return; }
+  else if (cmd==='kill_app'){ arg = prompt(`Program to close on ${who} (e.g. chrome.exe, notepad.exe):`); if (!arg) return; }
+  else if (['logoff','restart','shutdown','close_browsers'].includes(cmd)){ if (!confirm(`${NAMES[cmd]} ${who}? Unsaved work will be lost.`)) return; }
+  const r = await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd,arg,hosts:targets})});
+  const j = await r.json();
+  toast(cmd==='wake' ? `Power-on signal sent to ${j.count} computer(s)` : `${NAMES[cmd]} → sent to ${j.count} computer(s)`);
+}
+
+async function editAlerts(){
+  const s = await (await fetch('/api/settings')).json();
+  const v = prompt('Words that mark a screen in RED (comma separated).\nThey are matched against the window title (website name) and program name.', s.alert_keywords.join(', '));
+  if (v===null) return;
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alert_keywords:v.split(',').map(x=>x.trim()).filter(Boolean)})});
+  toast('Alert words saved');
+}
+
+function renderApps(apps){
+  const key = JSON.stringify(apps);
+  if (key === renderApps.last) return; renderApps.last = key;
+  $('appCount').textContent = apps.length;
+  const list = $('appList'); list.textContent = '';
+  if (!apps.length){ list.innerHTML = '<div class="hist" style="color:var(--muted)">No programs open</div>'; return; }
+  for (const a of apps){
+    const row = document.createElement('div'); row.className = 'app';
+    row.innerHTML = '<div class="an"><b></b><span></span></div><button class="btn danger">Close</button>';
+    row.querySelector('b').textContent = a.proc || '?';
+    row.querySelector('span').textContent = a.title; row.querySelector('span').title = a.title;
+    const btn = row.querySelector('button');
+    if (['explorer.exe','labagent.exe'].includes((a.proc||'').toLowerCase())) btn.remove();
+    else btn.onclick = () => closeApp(a.proc);
+    list.appendChild(row);
+  }
+}
+async function closeApp(proc){
+  if (!proc || !confirm(`Close ${proc} on ${viewing}? (all its windows will close)`)) return;
+  await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:'kill_app',arg:proc,hosts:[viewing]})});
+  toast(`Closing ${proc} on ${viewing}`);
+}
+async function loadHist(){
+  if (!viewing) return;
+  const items = (await (await fetch('/api/log?host='+encodeURIComponent(viewing))).json()).log.slice(0,60);
+  const list = $('histList'); list.textContent = '';
+  for (const x of items){
+    const d = document.createElement('div'); d.className = 'hist' + (x.alert ? ' alert' : '');
+    d.innerHTML = '<span class="k"></span><span class="t"></span> ';
+    d.querySelector('.k').textContent = x.kind; d.querySelector('.k').classList.add(x.kind);
+    d.querySelector('.t').textContent = x.time.slice(11) + '  ' + (x.proc ? x.proc + ' – ' : '') + x.title;
+    list.appendChild(d);
+  }
+  if (!items.length) list.innerHTML = '<div class="hist" style="color:var(--muted)">No activity yet</div>';
+}
+setInterval(loadHist, 3000);
+function openText(host){ window.open('/api/logfile' + (host ? '?host='+encodeURIComponent(host) : ''), '_blank'); }
+async function openFolder(){
+  const j = await (await fetch('/api/open_logs',{method:'POST'})).json();
+  if (!j.ok) alert('History files are saved on the teacher PC in:\n' + j.path);
+}
+// ---- remote control
+let controlling = false;
+function toggleControl(on){
+  controlling = (on === undefined) ? !controlling : on;
+  $('ctlBtn').classList.toggle('on', controlling);
+  $('ctlBtn').textContent = controlling ? '🖱️ Controlling…' : '🖱️ Control';
+  $('ctlBar').classList.toggle('open', controlling);
+  $('mImg').classList.toggle('ctl', controlling);
+  if (!controlling) $('rcursor').style.display = 'none';
+}
+function sendInput(ev){
+  if (!viewing) return;
+  fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:'input',arg:JSON.stringify(ev),hosts:[viewing]})});
+}
+function pos(e){ const r = $('mImg').getBoundingClientRect(); return {x:+((e.clientX-r.left)/r.width).toFixed(4), y:+((e.clientY-r.top)/r.height).toFixed(4)}; }
+const BTN = ['left','middle','right'];
+$('mImg').addEventListener('mousedown', e => { if (!controlling) return; e.preventDefault(); sendInput({t:'down', b:BTN[e.button]||'left', ...pos(e)}); });
+$('mImg').addEventListener('mouseup', e => { if (!controlling) return; e.preventDefault(); sendInput({t:'up', b:BTN[e.button]||'left', ...pos(e)}); });
+$('mImg').addEventListener('contextmenu', e => { if (controlling) e.preventDefault(); });
+$('mImg').addEventListener('dragstart', e => e.preventDefault());
+$('mImg').addEventListener('wheel', e => { if (!controlling) return; e.preventDefault(); sendInput({t:'scroll', d:Math.sign(e.deltaY)*Math.max(1,Math.round(Math.abs(e.deltaY)/100)), ...pos(e)}); }, {passive:false});
+const VK = {Enter:0x0D,Backspace:0x08,Tab:0x09,Escape:0x1B,Delete:0x2E,Insert:0x2D,Home:0x24,End:0x23,PageUp:0x21,PageDown:0x22,
+  ArrowLeft:0x25,ArrowUp:0x26,ArrowRight:0x27,ArrowDown:0x28,' ':0x20,F1:0x70,F2:0x71,F3:0x72,F4:0x73,F5:0x74,F6:0x75,F7:0x76,F8:0x77,F9:0x78,F10:0x79,F11:0x7A,F12:0x7B};
+document.addEventListener('keydown', e => {
+  if (!controlling || !viewing) return;
+  if (e.key==='Escape' && e.shiftKey){ toggleControl(false); return; }
+  const mods = [e.ctrlKey&&'ctrl', e.altKey&&'alt', e.metaKey&&'win'].filter(Boolean);
+  e.preventDefault(); e.stopPropagation();
+  if (['Control','Shift','Alt','Meta'].includes(e.key)) return;
+  if (e.key.length===1 && !mods.length){ sendInput({t:'text', s:e.key}); return; }
+  let vk = VK[e.key];
+  if (!vk && e.key.length===1){ const ch = e.key.toUpperCase(); if (/[A-Z0-9]/.test(ch)) vk = ch.charCodeAt(0); }
+  if (vk){ if (e.shiftKey) mods.push('shift'); sendInput({t:'key', vk, mods}); }
+}, true);
+function sendKey(vk, mods){ sendInput({t:'key', vk, mods}); toast('Key sent'); }
+function typeText(){ const t = prompt('Text to type on the student PC:'); if (t) sendInput({t:'text', s:t}); }
+function showCursor(c){
+  const d = $('rcursor'), img = $('mImg');
+  if (!controlling || c.cx==null || !img.naturalWidth){ d.style.display='none'; return; }
+  const r = img.getBoundingClientRect();
+  d.style.left = (r.left + c.cx*r.width) + 'px'; d.style.top = (r.top + c.cy*r.height) + 'px'; d.style.display='block';
+}
+
+function openModal(host){ viewing=host; mVer=-1; renderApps.last=null; $('appList').textContent=''; $('histList').textContent=''; $('mImg').removeAttribute('src'); loadHist(); $('modal').classList.add('open'); render(); }
+function closeModal(){ toggleControl(false); viewing=null; $('modal').classList.remove('open'); }
+async function forget(){
+  if (!confirm(`Remove ${viewing} from the list? It will come back if its agent connects again.`)) return;
+  await fetch('/api/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({host:viewing})});
+  closeModal();
+}
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !controlling) closeModal(); });
+
+// ---- website blocking
+let blocking = {blocked:[], categories:{}, options:{}};
+const ago = ts => { const s = Math.max(0, Date.now()/1000 - ts); return s<60 ? 'just now' : s<3600 ? Math.floor(s/60)+' min ago' : new Date(ts*1000).toLocaleTimeString(); };
+async function loadBlocking(){
+  blocking = await (await fetch('/api/blocking')).json();
+  renderBlocking();
+}
+function renderBlocking(){
+  $('blkCount').textContent = blocking.blocked.length;
+  const list = $('blkList'); list.textContent = '';
+  for (const d of blocking.blocked){
+    const r = document.createElement('div'); r.className = 'blkrow';
+    r.innerHTML = '<span></span><button title="Unblock">✕</button>';
+    r.querySelector('span').textContent = d;
+    r.querySelector('button').onclick = () => saveBlocking({remove:[d]});
+    list.appendChild(r);
+  }
+  const cats = $('cats');
+  if (!cats.children.length) for (const [name, list2] of Object.entries(blocking.categories)){
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = '+ ' + name;
+    b.onclick = () => { if (confirm(`Block all ${list2.length} ${name} websites?\n\n${list2.join(', ')}`)) saveBlocking({add:list2}); };
+    cats.appendChild(b);
+  }
+  for (const k of ['block_incognito','safe_search','family_dns']) $('opt_'+k).checked = !!blocking.options[k];
+  document.querySelectorAll('input[name=net]').forEach(r => r.checked = r.value === blocking.internet_mode);
+  const al = $('allowList'); al.textContent = '';
+  for (const d of blocking.allowed || []){
+    const r = document.createElement('div'); r.className = 'blkrow'; r.style.padding = '4px 0';
+    r.innerHTML = '<span></span><button title="Remove">✕</button>';
+    r.querySelector('span').textContent = '✅ ' + d;
+    r.querySelector('button').onclick = () => saveBlocking({allow_remove:[d]});
+    al.appendChild(r);
+  }
+  if (!(blocking.allowed||[]).length) al.innerHTML = '<div class="note">No allowed websites yet.</div>';
+}
+document.querySelectorAll('input[name=net]').forEach(r => r.onchange = () => {
+  const v = r.value;
+  if (v==='allowlist' && !(blocking.allowed||[]).length && !confirm('The allowed list is empty, so students will not be able to open ANY website. Continue?')) { renderBlocking(); return; }
+  if (v==='off' && !confirm('Block ALL websites on all student PCs?')) { renderBlocking(); return; }
+  saveBlocking({internet_mode:v});
+});
+function addAllow(){ const v = $('addAllow').value.trim(); if (v){ saveBlocking({allow_add:[v]}); $('addAllow').value=''; } }
+$('addAllow').addEventListener('keydown', e => { if (e.key==='Enter') addAllow(); });
+async function saveBlocking(body){
+  const r = await fetch('/api/blocking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  blocking = await r.json(); renderBlocking(); loadSites();
+  toast('Saved – student PCs update within 1 minute');
+}
+function addSites(list){
+  list = list.map(x => (x||'').trim()).filter(Boolean);
+  if (!list.length) return;
+  saveBlocking({add:list}); $('addSite').value='';
+}
+$('addSite').addEventListener('keydown', e => { if (e.key==='Enter') addSites([$('addSite').value]); });
+for (const k of ['block_incognito','safe_search','family_dns'])
+  $('opt_'+k).onchange = e => {
+    if (k==='family_dns' && e.target.checked && !confirm('This changes the DNS server of every student PC to Cloudflare Family (1.1.1.3).\nIf your school network needs its own DNS server, websites or the school server may stop working.\n\nTurn it on?')){ e.target.checked=false; return; }
+    saveBlocking({options:{[k]:e.target.checked}});
+  };
+async function loadSites(){
+  if ($('sites').classList.contains('hidden')) return;
+  const j = await (await fetch('/api/sites')).json();
+  const f = $('siteFilter').value.toLowerCase();
+  const rows = j.sites.filter(x => !f || `${x.domain} ${x.full} ${x.title} ${x.pcs.join(' ')}`.toLowerCase().includes(f));
+  const tb = $('siteBody'); tb.textContent = '';
+  $('siteEmpty').classList.toggle('hidden', j.sites.length>0);
+  for (const x of rows){
+    const tr = document.createElement('tr'); if (x.blocked) tr.className = 'blocked';
+    tr.innerHTML = '<td><b></b> <span class="tag"></span></td><td class="ti"></td><td class="pc"></td><td></td><td></td><td></td>';
+    tr.querySelector('b').textContent = x.domain;
+    const tag = tr.querySelector('.tag');
+    if (x.blocked){ tag.textContent='BLOCKED'; tag.classList.add('blk'); }
+    else if (j.now - x.first < 600){ tag.textContent='NEW'; tag.classList.add('new'); } else tag.remove();
+    tr.querySelector('.ti').textContent = x.title; tr.querySelector('.ti').title = x.full;
+    tr.querySelector('.pc').textContent = x.pcs.join(', ');
+    tr.children[3].textContent = x.visits; tr.children[4].textContent = ago(x.last);
+    const btn = document.createElement('button'); btn.className = 'btn' + (x.blocked ? '' : ' danger');
+    btn.textContent = x.blocked ? 'Unblock' : '🚫 Block';
+    btn.onclick = () => x.blocked ? saveBlocking({remove:[x.domain]}) : saveBlocking({add:[x.domain]});
+    tr.children[5].appendChild(btn);
+    tb.appendChild(tr);
+  }
+}
+$('siteFilter').oninput = loadSites;
+setInterval(loadSites, 4000);
+async function blockCurrent(){
+  const c = data.find(x => x.host===viewing);
+  let d = c && c.domain;
+  if (d){ const p = d.split('.'); d = (p.length>=3 && ['co','com','net','org','ac','gov','edu','nic'].includes(p[p.length-2]) && p[p.length-1].length===2) ? p.slice(-3).join('.') : p.slice(-2).join('.'); }
+  d = prompt(`Block this website on ALL student PCs:`, d || '');
+  if (!d) return;
+  await saveBlocking({add:[d]});
+  if (confirm(`${d} is blocked.\nAlso close the browser on ${viewing} right now (silently)?`)){
+    await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:'close_browsers',hosts:[viewing]})});
+    toast(`Browser closed on ${viewing}`);
+  }
+}
+loadBlocking();
+
+// ---- timetable
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const ICON = {lock:'🔒',shutdown:'⏻',restart:'🔄',logoff:'🚪',close_browsers:'❌',message:'💬'};
+DAYS.forEach((d,i) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}" ${i<6?'checked':''}>${d}`; $('ttDays').appendChild(l); });
+function ttForm(){
+  const a = $('ttAction').value;
+  document.querySelectorAll('.lockonly').forEach(e => e.style.display = a==='lock' ? '' : 'none');
+  document.querySelectorAll('.warnonly').forEach(e => e.style.display = ['shutdown','restart','logoff'].includes(a) ? '' : 'none');
+  $('ttStartLbl').textContent = a==='lock' ? 'From' : 'At';
+  const showText = a==='lock' || a==='message';
+  $('ttText').style.display = $('ttTextLbl').style.display = showText ? '' : 'none';
+  $('ttTextLbl').textContent = a==='message' ? 'Message' : 'Screen text';
+}
+$('ttAction').onchange = ttForm; ttForm();
+function preset(k){
+  const P = {break:['lock','Short break','10:30','10:45'], lunch:['lock','Lunch break','12:30','13:15'], leave:['shutdown','Leaving time','16:00','']};
+  const [a,n,st,en] = P[k]; $('ttAction').value=a; $('ttName').value=n; $('ttStart').value=st; if (en) $('ttEnd').value=en; ttForm();
+  $('ttStart').focus(); toast('Check the times, then click "Add to timetable"');
+}
+async function ttPost(body){
+  const r = await fetch('/api/schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if (!r.ok){ alert('Please check the rule: ' + (r.status===400 ? 'times, days or message are missing/incorrect (end time must be after start time).' : 'error')); return; }
+  renderTT(await r.json());
+}
+function addRule(){
+  const days = [...$('ttDays').querySelectorAll('input:checked')].map(x => +x.value);
+  ttPost({add:{action:$('ttAction').value, name:$('ttName').value, start:$('ttStart').value, end:$('ttEnd').value, days, warn:+$('ttWarn').value, text:$('ttText').value}})
+    .then(() => toast('Added to timetable'));
+}
+function dayText(d){ const s = d.join(','); return s==='0,1,2,3,4,5,6' ? 'Every day' : s==='0,1,2,3,4' ? 'Mon–Fri' : s==='0,1,2,3,4,5' ? 'Mon–Sat' : d.map(i=>DAYS[i]).join(' '); }
+function renderTT(j){
+  $('ttEnabled').checked = j.enabled;
+  $('ttClock').textContent = 'Teacher PC clock: ' + j.clock;
+  $('ttStatus').classList.toggle('locked', !!j.active);
+  $('ttNow').innerHTML = '';
+  const now = document.createElement('span');
+  now.textContent = !j.enabled ? '⏸ Timetable is OFF – nothing will happen automatically.'
+    : j.active ? `🔒 Screens are locked now: ${j.active.name} (until ${j.active.until})` + (j.next ? `   ·   Next: ${j.next}` : '')
+    : j.next ? `Next: ${j.next}` : 'No upcoming rules.';
+  $('ttNow').appendChild(now);
+  const tb = $('ttBody'); tb.textContent = '';
+  $('ttEmpty').classList.toggle('hidden', j.rules.length>0);
+  for (const r of j.rules){
+    const tr = document.createElement('tr'); if (!r.enabled) tr.className = 'off';
+    tr.innerHTML = '<td><input type="checkbox"></td><td><b></b></td><td></td><td></td><td></td><td><button class="btn danger">Delete</button></td>';
+    const cb = tr.querySelector('input'); cb.checked = r.enabled; cb.onchange = () => ttPost({toggle:r.id});
+    tr.querySelector('b').textContent = r.action==='lock' ? `${r.start} – ${r.end}` : r.start;
+    tr.children[2].textContent = dayText(r.days);
+    tr.children[3].textContent = `${ICON[r.action]} ${j.actions[r.action]}` + (r.warn && ['shutdown','restart','logoff'].includes(r.action) ? ` (warn ${r.warn} min before)` : '');
+    tr.children[4].textContent = r.name + (r.text ? ` – "${r.text}"` : '');
+    tr.querySelector('button').onclick = () => { if (confirm(`Delete "${r.name}"?`)) ttPost({remove:r.id}); };
+    tb.appendChild(tr);
+  }
+}
+async function loadTT(){ if ($('timetable').classList.contains('hidden')) return; renderTT(await (await fetch('/api/schedule')).json()); }
+$('ttEnabled').onchange = e => ttPost({enabled:e.target.checked});
+setInterval(loadTT, 10000);
+
+// ---- share my screen (projector mode)
+let shareOn = false;
+async function loadShare(){ try{ shareOn = (await (await fetch('/api/share')).json()).on; paintShare(); }catch(e){} }
+function paintShare(){ const b = $('shareBtn'); b.classList.toggle('on', shareOn); b.textContent = shareOn ? '📡 Stop sharing' : '📡 Share my screen'; }
+async function toggleShare(){
+  if (!shareOn){
+    const hosts = selected.size ? [...selected] : [];
+    if (!confirm(hosts.length ? `Show YOUR screen on ${hosts.length} selected PC(s)? Their screens will be covered until you stop.`
+                              : 'Show YOUR screen on ALL student PCs? Their screens will be covered until you stop.')) return;
+    const j = await (await fetch('/api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true,hosts})})).json();
+    shareOn = j.on; toast('Your screen is now shared'); 
+  } else {
+    const j = await (await fetch('/api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})})).json();
+    shareOn = j.on; toast('Stopped sharing');
+  }
+  paintShare();
+}
+loadShare();
+
+// ---- controls (USB, Task Manager, blocked programs)
+async function postControls(body){
+  const r = await fetch('/api/controls',{method: body ? 'POST' : 'GET', headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  renderControls(await r.json());
+  if (body) toast('Saved – student PCs update within 1 minute');
+}
+function loadControls(){ if (!$('controls').classList.contains('hidden')) postControls(); }
+function renderControls(j){
+  document.querySelectorAll('input[name=usb]').forEach(r => r.checked = r.value === j.usb_mode);
+  $('c_block_taskmgr').checked = j.block_taskmgr; $('c_auto_screenshots').checked = j.auto_screenshots;
+  $('c_block_uninstall').checked = j.block_uninstall; $('c_block_regedit').checked = j.block_regedit;
+  $('appCountBlk').textContent = j.blocked_apps.length;
+  const list = $('blkApps'); list.textContent = '';
+  for (const a of j.blocked_apps){
+    const r = document.createElement('div'); r.className = 'blkrow';
+    r.innerHTML = '<span></span><button title="Unblock">✕</button>';
+    r.querySelector('span').textContent = a;
+    r.querySelector('button').onclick = () => postControls({remove_apps:[a]});
+    list.appendChild(r);
+  }
+  const pr = $('appPresets');
+  if (!pr.children.length) for (const [name, apps] of Object.entries(j.presets)){
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = '+ ' + name;
+    b.onclick = () => { if (confirm(`Block these programs?\n\n${apps.join(', ')}`)) postControls({add_apps:apps}); };
+    pr.appendChild(b);
+  }
+}
+document.querySelectorAll('input[name=usb]').forEach(r => r.onchange = () => postControls({usb_mode:r.value}));
+$('c_block_taskmgr').onchange = e => postControls({block_taskmgr:e.target.checked});
+$('c_block_uninstall').onchange = e => postControls({block_uninstall:e.target.checked});
+$('c_block_regedit').onchange = e => postControls({block_regedit:e.target.checked});
+$('c_auto_screenshots').onchange = e => postControls({auto_screenshots:e.target.checked});
+function addApp(){ const v = $('addApp').value.trim(); if (v){ postControls({add_apps:[v]}); $('addApp').value=''; } }
+$('addApp').addEventListener('keydown', e => { if (e.key==='Enter') addApp(); });
+async function snapshot(){
+  const j = await (await fetch('/api/snapshot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({host:viewing})})).json();
+  toast(j.ok ? 'Screenshot saved' : 'No screen to save yet');
+}
+
+// ---- activity log
+async function loadLog(){
+  if ($('log').classList.contains('hidden')) return;
+  const items = (await (await fetch('/api/log')).json()).log;
+  const f = $('logFilter').value.toLowerCase(), only = $('alertsOnly').checked;
+  const rows = items.filter(x => (!only || x.alert) && (!f || `${x.host} ${x.user} ${x.kind} ${x.proc} ${x.title}`.toLowerCase().includes(f)));
+  const tb = $('logBody'); tb.textContent='';
+  for (const x of rows.slice(0,500)){
+    const tr = document.createElement('tr'); if (x.alert) tr.className='alert';
+    for (const v of [x.time, x.host, x.user, x.kind, x.proc, x.title]){ const td=document.createElement('td'); td.textContent=v; tr.appendChild(td); }
+    tr.children[3].innerHTML = `<span class="k ${x.kind}" style="font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--accent-weak);color:var(--accent)">${x.kind}</span>`;
+    tb.appendChild(tr);
+  }
+}
+$('logFilter').oninput = loadLog; $('alertsOnly').onchange = loadLog;
+setInterval(loadLog, 3000);
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active', x===t));
+  const tab = t.dataset.tab;
+  for (const id of ['screens','sites','timetable','controls','log']) $(id).classList.toggle('hidden', tab!==id);
+  $('toolbar').classList.toggle('hidden', tab!=='screens');
+  loadLog(); loadSites(); loadBlocking(); loadTT(); loadControls();
+});
+
+const size = $('size');
+try{ size.value = localStorage.getItem('cardSize') || 260; }catch(e){}
+const applySize = () => { document.documentElement.style.setProperty('--card', size.value+'px'); try{localStorage.setItem('cardSize', size.value);}catch(e){} };
+size.oninput = applySize; applySize();
+refresh();
+</script>
+</body>
+</html>

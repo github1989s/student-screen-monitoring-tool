@@ -56,6 +56,24 @@ Almost every "break admin" video starts with *"boot from a USB."* Block that:
 
 Now the student can't boot their USB stick, so the password-reset trick can't even start.
 
+### ⚠️ The exact "Reset Windows password without data loss" trick (utilman / WinRE)
+
+A popular YouTube trick resets any Windows password (admin included) **offline**: boot a Windows
+installer USB **or** open the built-in Recovery screen (Shift+Restart, or force-off 3x), get a
+Command Prompt, swap `utilman.exe` with `cmd.exe`, then open a SYSTEM command prompt at the login
+screen and run `net user` to reset the password. Because it's offline, Standard accounts alone do
+NOT stop it. Defeat it with all three of these:
+
+1. **BitLocker ON** (Layer 2 below) — the drive is encrypted, so the recovery command prompt can't
+   modify `utilman.exe` without the recovery key. This is the decisive defense.
+2. **Disable the Recovery command prompt** — on each PC, in an admin Command Prompt run:
+   `reagentc /disable`  (check with `reagentc /info`; undo with `reagentc /enable`). This removes
+   the Shift+Restart Command-Prompt path that needs no USB.
+3. **BIOS Admin password + disable USB boot** (Layer 1 above) — stops the installer-USB version.
+
+With all three, the installer-USB route is blocked, the recovery route is removed, and even a
+command prompt can't change the encrypted drive.
+
 ### 🥈 Layer 2 — Turn on BitLocker (stops offline drive tampering)
 Encrypts the drive, so removing it or booting another OS can't read or change your files —
 this is what actually defeats the `utilman` password-reset trick.

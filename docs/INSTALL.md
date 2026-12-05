@@ -82,7 +82,16 @@ From the `student` folder, copy these onto a **pen drive**:
 
 ## PART C — Each student PC
 
-### Step 8 — Install
+### Step 8 — Install (two ways)
+
+**Easiest — from the student PC's browser (no pen drive, no USB):**
+1. On the student PC, open a browser and go to the teacher's address, e.g. `http://<teacher-ip>:8000` — or click **➕ Add PC** at the top of the dashboard, which opens `/download`.
+2. Log in (`teacher` / your password) and click **Download installer (LabMonitor-student.zip)**.
+3. Open the downloaded zip → **Extract All** → in the extracted folder **right-click `INSTALL_ON_STUDENT_PC.bat` → Run as administrator**.
+
+**Or — with a pen drive:**
+
+
 1. Plug in the pen drive.
 2. **Right-click `INSTALL_ON_STUDENT_PC.bat` → Run as administrator.**
 3. Within a few seconds the PC appears on your dashboard.

@@ -11,6 +11,7 @@ History is saved as plain text in  logs\\YYYY-MM-DD\\
 import csv
 import io
 import json
+import zipfile
 import os
 import re
 import secrets
@@ -1056,6 +1057,64 @@ def api_schedule():
     return jsonify(enabled=CFG["schedule_enabled"], rules=CFG["schedule"], actions=SCHED_ACTIONS,
                    active={"name": SCHED["name"], "until": SCHED["until"]} if SCHED["key"] else None,
                    next=next_schedule_event(), clock=datetime.now().strftime("%a %H:%M"))
+
+
+STUDENT_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "student"))
+
+
+def _student_files():
+    return {
+        "WinHostSvc.exe": os.path.join(STUDENT_DIR, "WinHostSvc.exe"),
+        "agent_config.json": AGENT_CONFIG_OUT,
+        "INSTALL_ON_STUDENT_PC.bat": os.path.join(STUDENT_DIR, "INSTALL_ON_STUDENT_PC.bat"),
+    }
+
+
+@app.route("/download")
+@require_admin
+def download_page():
+    files = _student_files()
+    missing = [n for n, p in files.items() if not os.path.exists(p)]
+    if missing:
+        body = (f"<h2>Not ready yet</h2><p>These files are missing on the teacher PC: "
+                f"<b>{', '.join(missing)}</b>.</p>"
+                f"<p>On the teacher PC, run <b>student\\BUILD_AGENT_EXE.bat</b> first "
+                f"(it builds WinHostSvc.exe and copies agent_config.json), then reload this page.</p>")
+    else:
+        body = ('<h2>Add this PC to Lab Monitor</h2>'
+                '<a class="btn" href="/download/student.zip">⬇ Download installer (LabMonitor-student.zip)</a>'
+                '<ol>'
+                '<li>Click the button above and <b>save</b> the file, then <b>open the downloaded zip</b> '
+                'and <b>Extract All</b>.</li>'
+                '<li>In the extracted folder, <b>right-click</b> '
+                '<code>INSTALL_ON_STUDENT_PC.bat</code> → <b>Run as administrator</b>.</li>'
+                '<li>This PC appears on the dashboard in a few seconds. It then starts by itself at every login.</li>'
+                '</ol>'
+                '<p class="muted">No pen drive or USB needed. If Windows shows a security prompt, choose '
+                '<b>Keep / More info → Run anyway</b> — the installer removes that tag automatically.</p>')
+    html = ("<!doctype html><html><head><meta charset='utf-8'><title>Add a PC - Lab Monitor</title>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'><style>"
+            "body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;color:#1c2333;background:#f4f6fa}"
+            "h2{margin-top:0}.btn{display:inline-block;background:#2f6fec;color:#fff;text-decoration:none;"
+            "padding:12px 20px;border-radius:10px;font-weight:600;margin:10px 0}.btn:hover{background:#255ad0}"
+            "code{background:#e6eefd;padding:2px 6px;border-radius:4px}.muted{color:#6b7385;font-size:13px}"
+            "ol{line-height:1.9}</style></head><body>" + body + "</body></html>")
+    return Response(html, mimetype="text/html")
+
+
+@app.route("/download/student.zip")
+@require_admin
+def download_zip():
+    files = _student_files()
+    if any(not os.path.exists(p) for p in files.values()):
+        abort(404)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, path in files.items():
+            z.write(path, name)
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, download_name="LabMonitor-student.zip",
+                     mimetype="application/zip")
 
 
 @app.route("/api/settings", methods=["GET", "POST"])

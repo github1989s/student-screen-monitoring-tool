@@ -158,6 +158,7 @@ program, clears all website/USB/program blocks and restrictions, and removes the
 | **"python is not recognized"** | Re-run `1_SETUP_TEACHER.bat` as admin, or install Python from python.org and tick **"Add python.exe to PATH"**. |
 | **Websites tab empty** | The PC needs the current agent — rebuild with `BUILD_AGENT_EXE.bat` and reinstall. |
 | **Screen blank only on some PCs** | Those PCs are at the Windows login screen — the screen shows only after a student logs in. |
+| **"Publisher could not be verified / Are you sure you want to run" every start** | The files were copied over a network and carry a "from another computer" tag. The installer now removes it automatically (`Unblock-File`); just re-run `INSTALL_ON_STUDENT_PC.bat` as admin. (Manual fix: right-click the exe → Properties → tick **Unblock** → OK.) |
 | **`WinHostSvc.exe` missing on the TEACHER PC** | That's normal — it only installs on **student** PCs. |
 
 For bigger labs (50–300 PCs), see **[SCALING.md](SCALING.md)**.

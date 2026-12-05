@@ -17,6 +17,9 @@ icacls "%DEST%" /grant *S-1-5-32-544:(OI)(CI)F /T >nul 2>&1
 mkdir "%DEST%" >nul 2>&1
 copy /y WinHostSvc.exe "%DEST%\" >nul
 copy /y agent_config.json "%DEST%\" >nul
+REM Remove the "came from another computer" tag so Windows doesn't show a security
+REM warning every time the program starts (it is unsigned, so otherwise it would ask).
+powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%DEST%' -Recurse -Force | Unblock-File" >nul 2>&1
 attrib +h +s "%DEST%" >nul 2>&1
 
 REM Start automatically for EVERY user who logs in

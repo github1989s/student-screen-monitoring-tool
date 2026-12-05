@@ -51,10 +51,15 @@ That IP is your **teacher address**. Note it down.
 3. Change `"admin_password": "lab@123"` to your own password. Save.
 4. Start `2_START_TEACHER.bat` again.
 
-### Step 5 — Give the teacher PC a fixed IP (strongly recommended)
-If the teacher PC's IP changes after a restart, student PCs can't find it. Ask your network
-admin to reserve a fixed IP, or set a static IP in Windows network settings. If the IP ever
-changes, edit the `"server"` line in `agent_config.json` to match.
+### Step 5 — Fixed IP? Not needed (auto-discovery)
+Student PCs **find the teacher PC automatically** on the local network, so you do **not** need a
+fixed IP. The teacher PC can even move between **school and home** (different IPs) — the students
+re-find it each time. (A fixed IP is still fine if you have one, but it's optional.)
+
+For this to work, the teacher's firewall must allow the discovery message — `1_SETUP_TEACHER.bat`
+opens both the TCP and UDP rules on port 8000 for you. Auto-discovery works on a normal flat lab
+network; it does not cross separate subnets/VLANs (if your lab is split across VLANs, keep the
+teacher on the same one as the students).
 
 ---
 

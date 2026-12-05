@@ -392,6 +392,31 @@ def capture_loop():
     SHARE["thread"] = False
 
 
+def discovery_responder():
+    """Answers student PCs' "where is the teacher?" broadcasts so they find us on any network
+    (school or home) without a fixed IP. Listens on the same port (UDP)."""
+    req = b"LABMON-WHERE?:" + CFG["agent_token"].encode()
+    reply = b"LABMON-HERE:" + str(CFG["port"]).encode()
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    except OSError:
+        pass
+    try:
+        s.bind(("", CFG["port"]))
+    except OSError as e:
+        print("Discovery listener could not start:", e)
+        return
+    while True:
+        try:
+            data, addr = s.recvfrom(1024)
+            if data == req:
+                s.sendto(reply, addr)
+        except Exception:
+            continue
+
+
 def offline_watcher():
     """Writes an OFFLINE line when a PC stops reporting (shut down, unplugged, agent closed)."""
     while True:
@@ -1049,6 +1074,7 @@ def main():
     load_known()
     threading.Thread(target=offline_watcher, daemon=True).start()
     threading.Thread(target=scheduler, daemon=True).start()
+    threading.Thread(target=discovery_responder, daemon=True).start()
     ip = lan_ip()
     port = CFG["port"]
     with open(AGENT_CONFIG_OUT, "w", encoding="utf-8") as f:
@@ -1062,6 +1088,7 @@ def main():
     print(f"  This PC's IP  : {ip}   (students connect to http://{ip}:{port})")
     print(f"  Agent config  : {AGENT_CONFIG_OUT}")
     print(f"  History files : {LOG_DIR}")
+    print("  Auto-discovery: ON (students find this PC automatically, even if the IP changes)")
     print("  Keep this window open. Close it to stop monitoring.")
     print("=" * 62)
     if "--no-browser" not in sys.argv:

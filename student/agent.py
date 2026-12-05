@@ -25,7 +25,7 @@ import tkinter as tk
 import mss
 from PIL import Image
 
-VERSION = "1.6"
+VERSION = "1.7"
 CREATE_NO_WINDOW = 0x08000000
 BROWSERS = ["chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe", "iexplore.exe"]
 URL_BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
@@ -90,6 +90,69 @@ def mac_address():
     if (node >> 40) & 1:      # random (not a real MAC)
         return ""
     return ":".join(f"{(node >> s) & 0xff:02x}" for s in range(40, -1, -8))
+
+
+DISC_REQ = b"LABMON-WHERE?:"
+DISC_REP = b"LABMON-HERE:"
+
+
+def local_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def discover_server(token, port, timeout=2.5, targets=None):
+    """Broadcast on the LAN to find the teacher PC's current address. Returns a URL or None.
+    Works on any network (school or home) without a fixed IP."""
+    req = DISC_REQ + token.encode()
+    if targets is None:
+        targets = ["255.255.255.255", "127.0.0.1"]
+        try:
+            ip = local_ip()
+            if ip.count(".") == 3:
+                targets.append(ip.rsplit(".", 1)[0] + ".255")
+        except Exception:
+            pass
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    except OSError:
+        pass
+    s.settimeout(0.5)
+    end = time.time() + timeout
+    try:
+        while time.time() < end:
+            for t in targets:
+                try:
+                    s.sendto(req, (t, port))
+                except OSError:
+                    pass
+            try:
+                data, addr = s.recvfrom(1024)
+            except socket.timeout:
+                continue
+            if data.startswith(DISC_REP):
+                try:
+                    p = int(data[len(DISC_REP):].split(b":")[0])
+                except ValueError:
+                    p = port
+                return f"http://{addr[0]}:{p}"
+    finally:
+        s.close()
+    return None
+
+
+def server_port(url):
+    try:
+        return int(url.rsplit(":", 1)[1].split("/")[0])
+    except (ValueError, IndexError):
+        return 8000
 
 
 def window_title(hwnd):
@@ -484,12 +547,15 @@ def blocker_loop(cfg):
     os.makedirs(STATE_DIR, exist_ok=True)
     state_file = os.path.join(STATE_DIR, "applied.json")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    disc_port = server_port(cfg.get("server", ""))
+    fails = 0
     while True:
         try:
             req = urllib.request.Request(f"{cfg['server']}/api/agent/blocklist",
                                          headers={"X-Token": cfg["token"]})
             with opener.open(req, timeout=10) as resp:
                 data = json.load(resp)
+            fails = 0
             policy = {k: data.get(k, v) for k, v in EMPTY_POLICY.items()}
             ok = lambda d: isinstance(d, str) and re.fullmatch(r"[a-z0-9.\-]+", d)
             policy["domains"] = sorted({d for d in policy["domains"] if ok(d)})
@@ -510,7 +576,12 @@ def blocker_loop(cfg):
                 with open(state_file, "w", encoding="utf-8") as f:
                     json.dump(policy, f)
         except Exception:
-            pass
+            fails += 1
+            if fails >= 2:
+                found = discover_server(cfg["token"], disc_port)
+                if found:
+                    cfg["server"] = found
+                    fails = 0
         time.sleep(20)
 
 
@@ -538,6 +609,8 @@ class Agent:
         self.locked = False
         # Ignore Windows proxy settings: the teacher PC is on the local network.
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.fails = 0
+        self.disc_port = server_port(cfg.get("server", ""))
         self.fast_running = False
         self.urls = UrlReader()
         # teacher screen sharing (projector mode)
@@ -595,6 +668,7 @@ class Agent:
                     headers=headers)
                 with self.opener.open(req, timeout=10) as resp:
                     data = json.load(resp)
+                self.fails = 0
                 if "X-Apps" in headers:
                     last_apps, last_apps_sent = apps, time.time()
                 interval = float(data.get("interval", interval))
@@ -610,6 +684,12 @@ class Agent:
                     threading.Thread(target=self.share_loop, daemon=True).start()
             except Exception:
                 interval = 5   # teacher PC off or unreachable, try again later
+                self.fails += 1
+                if self.fails >= 2:     # address may be stale (new network) - find it again
+                    found = discover_server(self.cfg["token"], self.disc_port)
+                    if found:
+                        self.cfg["server"] = found
+                        self.fails = 0
             time.sleep(max(0.2, interval - (time.time() - started)))
 
     def dispatch(self, c):

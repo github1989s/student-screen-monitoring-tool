@@ -41,7 +41,9 @@ if errorlevel 1 (
 
 echo Opening firewall port 8000 so student PCs can connect...
 netsh advfirewall firewall delete rule name="Lab Monitor" >nul 2>&1
+netsh advfirewall firewall delete rule name="Lab Monitor Discovery" >nul 2>&1
 netsh advfirewall firewall add rule name="Lab Monitor" dir=in action=allow protocol=TCP localport=8000 profile=any
+netsh advfirewall firewall add rule name="Lab Monitor Discovery" dir=in action=allow protocol=UDP localport=8000 profile=any
 
 echo.
 echo Done. Now double-click 2_START_TEACHER.bat

@@ -79,7 +79,7 @@ Works fully offline on your LAN. The dashboard also works from your **Android/iP
 - **Teacher PC & student PCs:** Windows 10 or 11.
 - **Python** on the teacher PC only (the setup installs it automatically). Student PCs need **nothing** extra — they run a built `.exe`.
 - All PCs on the **same local network** (LAN / same Wi-Fi/router).
-- Recommended: a **fixed IP** on the teacher PC.
+- The student PCs **find the teacher PC automatically** on the network (auto-discovery), so a fixed IP is **not required** — the teacher PC can even move between school and home.
 
 ---
 

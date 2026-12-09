@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -1057,6 +1058,116 @@ def api_schedule():
     return jsonify(enabled=CFG["schedule_enabled"], rules=CFG["schedule"], actions=SCHED_ACTIONS,
                    active={"name": SCHED["name"], "until": SCHED["until"]} if SCHED["key"] else None,
                    next=next_schedule_event(), clock=datetime.now().strftime("%a %H:%M"))
+
+
+def _ping(ip, alive):
+    if os.name == "nt":
+        cmd = ["ping", "-n", "1", "-w", "700", ip]
+        flags = 0x08000000   # no console window
+    else:
+        cmd = ["ping", "-c", "1", "-W", "1", ip]
+        flags = 0
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=flags, timeout=3)
+        if r.returncode == 0:
+            alive.append(ip)
+    except Exception:
+        pass
+
+
+def _rname(ip):
+    try:
+        return socket.gethostbyaddr(ip)[0].split(".")[0]
+    except Exception:
+        return ""
+
+
+def scan_network():
+    """Ping every address on the teacher's /24 network and report which PCs are on,
+    and whether each is running Lab Monitor or is unmonitored."""
+    base = lan_ip()
+    if base == "127.0.0.1" or base.count(".") != 3:
+        return {"ok": False, "reason": "No local network found on the teacher PC.", "devices": []}
+    prefix = base.rsplit(".", 1)[0] + "."
+    alive = []
+    threads = []
+    for i in range(1, 255):
+        t = threading.Thread(target=_ping, args=(prefix + str(i), alive), daemon=True)
+        t.start()
+        threads.append(t)
+    for t in threads:
+        t.join(timeout=5)
+    now = time.time()
+    with state_lock:
+        by_ip = {}
+        for c in clients.values():
+            online = now - c["last_seen"] < CFG["offline_after_seconds"]
+            by_ip[c["ip"]] = (c["host"], online, c["user"], c["last_seen"])
+    me = base
+    devices = []
+    for ip in sorted(set(alive) | set(by_ip), key=lambda x: [int(p) for p in x.split(".")]):
+        host, online, user, status = "", None, "", ""
+        if ip in by_ip:
+            host, online, user, _ = by_ip[ip]
+            status = "monitored_online" if online else "monitored_offline"
+            name = host
+        else:
+            name = _rname(ip)
+            status = "teacher" if ip == me else "unmonitored"
+        devices.append({"ip": ip, "name": name or host, "user": user, "status": status,
+                        "alive": ip in alive})
+    counts = {"on": len(set(alive)),
+              "monitored": sum(1 for d in devices if d["status"].startswith("monitored")),
+              "unmonitored": sum(1 for d in devices if d["status"] == "unmonitored" and d["alive"])}
+    return {"ok": True, "network": prefix + "0/24", "teacher_ip": me, "devices": devices, "counts": counts}
+
+
+@app.route("/api/scan")
+@require_admin
+def api_scan():
+    return jsonify(scan_network())
+
+
+@app.route("/scan")
+@require_admin
+def scan_page():
+    html = """<!doctype html><html><head><meta charset='utf-8'><title>Find PCs - Lab Monitor</title>
+<meta name='viewport' content='width=device-width, initial-scale=1'><style>
+body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;max-width:820px;margin:0 auto;padding:20px;color:#1c2333;background:#f4f6fa}
+h2{margin:0 0 4px} .muted{color:#6b7385;font-size:13px}
+.btn{background:#2f6fec;color:#fff;border:0;padding:10px 18px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;margin-top:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #e3e7ef;font-size:14px}
+th{background:#eef1f7;color:#6b7385}
+.tag{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}
+.on{background:#e3f6ea;color:#1f9d55}.off{background:#eef1f7;color:#6b7385}
+.warn{background:#fdecea;color:#dc2626}.me{background:#e6eefd;color:#2f6fec}
+.sum{display:flex;gap:18px;margin:12px 0}.sum b{font-size:20px;display:block}
+</style></head><body>
+<h2>&#128269; Find PCs on the network</h2>
+<p class='muted'>Shows every PC that is switched on. "Not monitored" = the PC is on but Lab Monitor isn't running on it &#8594; go install it there (use &#10133; Add PC).</p>
+<div class='sum' id='sum'></div>
+<button class='btn' onclick='scan()'>&#128260; Scan again</button>
+<div id='out'><p class='muted'>Scanning...</p></div>
+<script>
+async function scan(){
+  document.getElementById('out').innerHTML="<p class='muted'>Scanning the network, please wait ~5 seconds...</p>";
+  document.getElementById('sum').innerHTML="";
+  let j; try{ j=await (await fetch('/api/scan')).json(); }catch(e){ document.getElementById('out').innerHTML="<p>Could not scan.</p>"; return; }
+  if(!j.ok){ document.getElementById('out').innerHTML="<p>"+j.reason+"</p>"; return; }
+  document.getElementById('sum').innerHTML=
+    "<div><b>"+j.counts.on+"</b>PCs on</div><div><b style='color:#1f9d55'>"+j.counts.monitored+"</b>monitored</div><div><b style='color:#dc2626'>"+j.counts.unmonitored+"</b>on but NOT monitored</div>";
+  const T={monitored_online:["Monitored - online","on"],monitored_offline:["Monitored - offline","off"],unmonitored:["ON but NOT monitored","warn"],teacher:["This teacher PC","me"]};
+  let rows="";
+  for(const d of j.devices){ if(!d.alive && d.status!=='monitored_offline') continue;
+    const t=T[d.status]||["?","off"];
+    rows+="<tr><td>"+d.ip+"</td><td>"+(d.name||"-")+"</td><td>"+(d.user||"")+"</td><td><span class='tag "+t[1]+"'>"+t[0]+"</span></td></tr>"; }
+  document.getElementById('out').innerHTML="<table><thead><tr><th>IP address</th><th>Name</th><th>User</th><th>Status</th></tr></thead><tbody>"+rows+"</tbody></table>";
+}
+scan();
+</script></body></html>"""
+    return Response(html, mimetype="text/html")
 
 
 STUDENT_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "student"))
